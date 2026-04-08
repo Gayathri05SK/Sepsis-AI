@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Clinic Audit & Feedback — SepsisFed</title>
+<style>
+:root{
+  --bg:#0d1117;--surf:#161b22;--surf2:#21262d;--surf3:#2d333b;
+  --bdr:#30363d;--txt:#e6edf3;--mut:#8b949e;
+  --grn:#3fb950;--amb:#e3b341;--red:#f85149;--blu:#58a6ff;
+  --r:8px;--rl:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:14px}
+
+header{background:var(--surf);border-bottom:1px solid var(--bdr);padding:14px 24px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:50}
+.logo{width:34px;height:34px;background:linear-gradient(135deg,#58a6ff,#bc8cff);border-radius:8px;display:grid;place-items:center;font-size:18px}
+header h1{font-size:18px;font-weight:600}
+nav{margin-left:auto;display:flex;gap:16px}
+nav a{color:var(--mut);text-decoration:none;font-size:13px;font-weight:500;transition:color .2s}
+nav a:hover, nav a.active{color:var(--txt)}
+
+.wrap{max-width:1200px;margin:0 auto;padding:32px 16px}
+.grid{display:grid;grid-template-columns:350px 1fr;gap:24px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+
+.card{background:var(--surf);border:1px solid var(--bdr);border-radius:var(--rl);padding:20px;margin-bottom:24px}
+.card-title{font-size:11px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin-bottom:16px}
+
+.weight-row{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.weight-bar-bg{flex:1;height:10px;background:var(--surf3);border-radius:5px;overflow:hidden}
+.weight-bar{height:100%;background:var(--blu);transition:width 0.5s ease}
+
+.report-grid{display:grid;grid-template-columns:repeat(auto-fit, minmax(300px, 1fr));gap:16px}
+.report-card{background:var(--surf2);border:1px solid var(--bdr);border-radius:var(--r);padding:16px;position:relative}
+.report-status{position:absolute;top:16px;right:16px;font-size:10px;font-weight:700;padding:2px 8px;border-radius:4px}
+.status-CORRECT{background:#0d1f0d;color:var(--grn);border:1px solid var(--grn)}
+.status-INCORRECT{background:#1d0d0d;color:var(--red);border:1px solid var(--red)}
+
+.report-clinic{font-size:16px;font-weight:600;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.report-text{font-size:12px;line-height:1.6;color:var(--mut);border-top:1px solid var(--bdr);padding-top:12px;margin-top:12px}
+
+.form-group{margin-bottom:16px}
+.form-group label{display:block;font-size:12px;color:var(--mut);margin-bottom:6px}
+.form-group select{width:100%;background:var(--surf2);border:1px solid var(--bdr);border-radius:var(--r);color:var(--txt);padding:9px 12px;font-size:13px}
+.btn{padding:10px 18px;border:none;border-radius:var(--r);font-size:14px;font-weight:500;cursor:pointer;width:100%}
+.btn-primary{background:var(--blu);color:#000}
+
+.alert{padding:12px;border-radius:var(--r);font-size:13px;margin-bottom:16px;display:none}
+.alert-success{background:#0d1f0d;color:var(--grn);border:1px solid var(--grn)}
+/* Modal Styles */
+.modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.8);display:none;align-items:center;justify-content:center;z-index:100;backdrop-filter:blur(4px)}
+.modal{background:var(--surf);border:1px solid var(--bdr);border-radius:var(--rl);width:90%;max-width:600px;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,0.5)}
+.modal-header{padding:16px 24px;border-bottom:1px solid var(--bdr);display:flex;align-items:center;justify-content:space-between}
+.modal-body{padding:24px;overflow-y:auto;font-family:monospace;white-space:pre-wrap;font-size:13px;color:var(--txt);line-height:1.5}
+.modal-close{background:none;border:none;color:var(--mut);font-size:24px;cursor:pointer}
+.btn-outline{background:transparent;border:1px solid var(--bdr);color:var(--txt);padding:6px 12px;font-size:12px;margin-top:12px;width:auto;display:inline-block;transition:all 0.2s}
+.btn-outline:hover{background:var(--surf3);border-color:var(--mut)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">📊</div>
+  <h1>Clinic Audit System</h1>
+  <nav>
+    <a href="/">Triage Dashboard</a>
+    <a href="/analytics" class="active">Audit Reports</a>
+  </nav>
+</header>
+
+<div class="wrap">
+  <div class="grid">
+    <!-- SIDEPANE: FEEDBACK -->
+    <div>
+      <div class="card">
+        <div class="card-title">Isolated Clinical Review</div>
+        <div id="feedbackAlert" class="alert alert-success">Feedback received! Individual reports generated.</div>
+        
+        <p style="font-size:12px;color:var(--mut);margin-bottom:16px">
+          Declare the actual clinical truth for the last triage session to generate isolated performance reports for each clinic.
+        </p>
+
+        <div id="sessionStatus" style="background:var(--surf2);padding:10px;border-radius:var(--r);font-size:11px;margin-bottom:16px;border-left:3px solid var(--blu)">
+            Checking for recent session...
+        </div>
+
+        <div class="form-group">
+          <label>Actual Clinical Outcome</label>
+          <select id="actualOutcome">
+            <option value="true">Confirmed Sepsis (+)</option>
+            <option value="false">No Sepsis (-)</option>
+          </select>
+        </div>
+
+        <button class="btn btn-primary" id="submitBtn" onclick="submitFeedback()">Generate Isolated Audits</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Federation Confidence</div>
+        <div id="weightsContainer"></div>
+      </div>
+    </div>
+
+    <!-- MAIN: REPORTS -->
+    <div>
+      <div class="card">
+        <div class="card-title">Individual Client Audit Reports (LLM Generated)</div>
+        <div id="reportsPlaceholder" style="text-align:center;padding:60px 20px;color:var(--mut)">
+            <div style="font-size:40px;margin-bottom:12px">📥</div>
+            <p>Reports will appear here after feedback submission.</p>
+        </div>
+        <div id="reportsContainer" class="report-grid"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 id="modalTitle">Analysis Report</h3>
+            <button class="modal-close" onclick="closeModal()">&times;</button>
+        </div>
+        <div class="modal-body" id="modalContent"></div>
+    </div>
+</div>
+
+<script>
+let lastSession = null;
+
+function loadSession() {
+    const raw = localStorage.getItem('last_session');
+    const el = document.getElementById('sessionStatus');
+    const btn = document.getElementById('submitBtn');
+    
+    if (raw) {
+        lastSession = JSON.parse(raw);
+        el.innerHTML = `<strong>Ready to Audit:</strong> Session for Age ${lastSession.payload.Age} | Score: ${(lastSession.data.final_risk_score*100).toFixed(1)}%`;
+        btn.disabled = false;
+    } else {
+        el.innerHTML = "❌ No recent triage session found.";
+        btn.disabled = true;
+    }
+}
+
+async function loadStats() {
+    try {
+        const res = await fetch('/api/v1/stats');
+        const stats = await res.json();
+        const container = document.getElementById('weightsContainer');
+        container.innerHTML = '';
+        Object.keys(stats.weights).forEach(c => {
+            const val = stats.weights[c];
+            container.innerHTML += `
+                <div class="weight-row">
+                    <div style="width:70px;font-size:11px">${c}</div>
+                    <div class="weight-bar-bg"><div class="weight-bar" style="width:${val*100}%"></div></div>
+                    <div style="width:35px;font-size:11px;text-align:right">${(val*100).toFixed(0)}%</div>
+                </div>
+            `;
+        });
+    } catch (err) {}
+}
+
+async function submitFeedback() {
+    if (!lastSession) return;
+    
+    const outcome = document.getElementById('actualOutcome').value === 'true';
+    const btn = document.getElementById('submitBtn');
+    btn.textContent = "Generating Isolated Audits...";
+    btn.disabled = true;
+
+    const payload = {
+        state: lastSession.state,
+        action_idx: 1, // Defaulting to neutral for demo
+        true_sepsis: outcome,
+        clinic_scores: {
+            "Clinic A": lastSession.data.per_clinic_scores["Clinic A"],
+            "Clinic B": lastSession.data.per_clinic_scores["Clinic B"],
+            "Clinic C": lastSession.data.per_clinic_scores["Clinic C"],
+        },
+        final_score: lastSession.data.final_risk_score
+    };
+
+    try {
+        const res = await fetch('/api/v1/feedback', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        
+        if (data.status === 'success') {
+            document.getElementById('feedbackAlert').style.display = 'block';
+            renderReports(data.clinic_reports);
+            loadStats();
+        }
+    } catch (err) {
+        console.error("Audit error:", err);
+        alert("Error during audit generation: " + err.message);
+    } finally {
+        btn.textContent = "Generate Isolated Audits";
+        btn.disabled = false;
+    }
+}
+
+function renderReports(reports) {
+    document.getElementById('reportsPlaceholder').style.display = 'none';
+    const container = document.getElementById('reportsContainer');
+    container.innerHTML = '';
+    
+    Object.keys(reports).forEach(name => {
+        const r = reports[name];
+        container.innerHTML += `
+            <div class="report-card">
+                <div class="report-status status-${r.status}">${r.status}</div>
+                <div class="report-clinic">🏥 ${name}</div>
+                <div style="font-size:11px;color:var(--blu)">Audited specialty assessment</div>
+                <div class="report-text" style="max-height: 60px; overflow: hidden; mask-image: linear-gradient(to bottom, black 50%, transparent 100%);">
+                    ${r.report}
+                </div>
+                <div style="margin-top:12px; display: flex; justify-content: space-between; align-items: center;">
+                    <button class="btn btn-outline" onclick="viewAnalysisFile('${name}')">View Full Analysis</button>
+                    <div style="font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--mut)">
+                        Priority: <span style="color:var(--txt)">${r.improvement_needed || 'Low'}</span>
+                    </div>
+                </div>
+            </div>
+        `;
+    });
+}
+
+async function viewAnalysisFile(name) {
+    const title = document.getElementById('modalTitle');
+    const content = document.getElementById('modalContent');
+    const overlay = document.getElementById('modalOverlay');
+    
+    title.textContent = `Analysis: ${name}`;
+    content.textContent = "Loading analysis file...";
+    overlay.style.display = 'flex';
+    
+    try {
+        const res = await fetch(`/api/v1/reports/${encodeURIComponent(name)}`);
+        const data = await res.json();
+        if (data.content) {
+            content.textContent = data.content;
+        } else {
+            content.textContent = "Report file not found. Please ensure feedback has been submitted.";
+        }
+    } catch (err) {
+        content.textContent = "Error loading report: " + err.message;
+    }
+}
+
+function closeModal() {
+    document.getElementById('modalOverlay').style.display = 'none';
+}
+
+window.onclick = (e) => {
+    if (e.target.id === 'modalOverlay') closeModal();
+};
+
+window.onload = () => {
+    loadSession();
+    loadStats();
+};
+</script>
+</body>
+</html>

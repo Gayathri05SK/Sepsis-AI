@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>SepsisFed — AI Sepsis Triage</title>
+<style>
+:root{
+  --bg:#0d1117;--surf:#161b22;--surf2:#21262d;--surf3:#2d333b;
+  --bdr:#30363d;--txt:#e6edf3;--mut:#8b949e;
+  --grn:#3fb950;--amb:#e3b341;--red:#f85149;--crit:#ff4444;
+  --blu:#58a6ff;--pur:#bc8cff;
+  --r:8px;--rl:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:14px}
+
+/* ── HEADER ── */
+header{background:var(--surf);border-bottom:1px solid var(--bdr);padding:14px 24px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:50}
+.logo{width:34px;height:34px;background:linear-gradient(135deg,#f85149,#e3b341);border-radius:8px;display:grid;place-items:center;font-size:18px;flex-shrink:0}
+header h1{font-size:18px;font-weight:600}
+header p{font-size:12px;color:var(--mut)}
+
+nav{margin-left:30px;display:flex;gap:20px}
+nav a{color:var(--mut);text-decoration:none;font-size:13px;font-weight:500;transition:color .2s}
+nav a:hover, nav a.active{color:var(--txt)}
+
+.live{margin-left:auto;background:#0d1f0d;border:1px solid var(--grn);color:var(--grn);font-size:11px;padding:3px 10px;border-radius:20px;white-space:nowrap}
+
+/* ── LAYOUT ── */
+.wrap{max-width:1300px;margin:0 auto;padding:20px 16px;display:grid;grid-template-columns:420px minmax(0, 1fr);gap:32px;align-items: flex-start}
+@media(max-width:1100px){.wrap{grid-template-columns:1fr}}
+
+/* ── CARDS ── */
+.card{background:var(--surf);border:1px solid var(--bdr);border-radius:var(--rl);padding:18px}
+.card-title{font-size:11px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin-bottom:14px}
+
+/* ── FORM ── */
+.section-hdr{font-size:12px;font-weight:600;color:var(--mut);margin:14px 0 8px;display:flex;align-items:center;gap:6px}
+.section-hdr::before{content:"";display:block;width:3px;height:12px;background:var(--blu);border-radius:2px}
+.fg{display:flex;flex-direction:column;gap:4px}
+.fg label{font-size:11px;color:var(--mut);font-weight:500}
+.fg input,.fg select{background:var(--surf2);border:1px solid var(--bdr);border-radius:var(--r);color:var(--txt);padding:7px 10px;font-size:13px;transition:border-color .15s}
+.fg input:focus,.fg select:focus{outline:none;border-color:var(--blu)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%}
+.grid3{display:grid;grid-template-columns:repeat(3, 1fr);gap:12px;width:100%}
+.btn{padding:10px 18px;border:none;border-radius:var(--r);font-size:14px;font-weight:500;cursor:pointer;transition:opacity .15s}
+.btn-primary{background:var(--blu);color:#000;width:100%;margin-top:16px;font-size:15px;padding:12px}
+.btn-primary:hover{opacity:.85}
+.btn-primary:disabled{opacity:.45;cursor:not-allowed}
+.btn-demo{background:var(--surf3);color:var(--mut);border:1px solid var(--bdr);font-size:12px;padding:5px 12px}
+.disclaimer{font-size:10px;color:var(--mut);text-align:center;margin-top:10px;line-height:1.5}
+
+/* ── RISK BANNER ── */
+.banner{border-radius:var(--rl);padding:18px 22px;display:flex;align-items:center;gap:16px;margin-bottom:14px;flex-wrap:wrap}
+.banner.LOW   {background:#0c1d0c;border:1px solid var(--grn)}
+.banner.MEDIUM{background:#1d1800;border:1px solid var(--amb)}
+.banner.HIGH  {background:#1d0d0d;border:1px solid var(--red)}
+.banner.CRITICAL{background:#280000;border:2px solid var(--crit);animation:pulse 1.4s infinite}
+@keyframes pulse{0%,100%{border-color:var(--crit)}50%{border-color:#ff222288}}
+.b-icon{font-size:38px;flex-shrink:0}
+.b-level{font-size:26px;font-weight:700;white-space:nowrap}
+.b-sub{font-size:13px;color:var(--mut);margin-top:2px}
+.b-score{margin-left:auto;text-align:right}
+.b-score .n{font-size:38px;font-weight:700}
+.b-score .l{font-size:11px;color:var(--mut)}
+
+/* ── CLINIC ROW ── */
+.clinic-row{display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:10px;margin-bottom:14px}
+.clinic-card{background:var(--surf2);border:1px solid var(--bdr);border-radius:var(--r);padding:12px}
+.cc-head{font-size:11px;color:var(--mut);margin-bottom:5px}
+.cc-score{font-size:22px;font-weight:700}
+.cc-level{font-size:11px;font-weight:600;margin-top:2px}
+.cc-model{font-size:10px;color:var(--mut);margin-top:4px}
+
+/* ── RL BOX ── */
+.rl-box{background:#0d1422;border:1px solid #2a4070;border-radius:var(--r);padding:14px;display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.rl-icon{font-size:26px;flex-shrink:0}
+.rl-action{font-size:17px;font-weight:600}
+.rl-path{font-size:11px;color:var(--mut);margin-top:2px}
+
+/* ── META CHIPS ── */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;align-items:center}
+.chip{padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600}
+.chip-agree-HIGH  {background:#0d1f0d;color:var(--grn);border:1px solid var(--grn)}
+.chip-agree-MEDIUM{background:#1d1800;color:var(--amb);border:1px solid var(--amb)}
+.chip-agree-LOW   {background:#1d0d0d;color:var(--red);border:1px solid var(--red)}
+.chip-info{background:var(--surf3);border:1px solid var(--bdr);color:var(--mut)}
+.chip-warn{background:#1d1200;color:var(--amb);border:1px solid var(--amb)}
+
+/* ── CONTENT SECTIONS ── */
+.findings-list{list-style:none}
+.findings-list li{padding:6px 0;border-bottom:1px solid var(--bdr);display:flex;gap:8px;font-size:13px}
+.findings-list li:last-child{border:none}
+.findings-list li::before{content:"→";color:var(--blu);flex-shrink:0}
+.actions-wrap{display:flex;flex-direction:column;gap:6px}
+.action-item{background:var(--surf2);border-left:3px solid var(--blu);border-radius:0 6px 6px 0;padding:8px 12px;font-size:12px;line-height:1.5}
+.reason-box{background:var(--surf2);border-radius:var(--r);padding:12px;font-size:12px;line-height:1.7;color:var(--mut)}
+.clinic-detail{border-top:1px solid var(--bdr);padding:12px 0}
+.clinic-detail:first-child{border:none;padding-top:0}
+.cd-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px}
+.cd-score{font-size:13px;font-weight:600}
+
+/* ── LOADING ── */
+.loading{display:none;text-align:center;padding:50px 20px}
+.spinner{width:40px;height:40px;border:3px solid var(--bdr);border-top-color:var(--blu);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 14px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.steps{display:flex;flex-direction:column;gap:8px;margin-top:14px;text-align:left;max-width:340px;margin-left:auto;margin-right:auto}
+.step{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--mut)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--bdr);transition:background .3s;flex-shrink:0}
+.dot.active{background:var(--blu)}
+.dot.done{background:var(--grn)}
+
+/* ── EMPTY / ERROR ── */
+.empty{text-align:center;padding:60px 20px;color:var(--mut)}
+.empty .icon{font-size:48px;margin-bottom:14px}
+.error{background:#1d0d0d;border:1px solid var(--red);border-radius:var(--r);padding:14px;color:var(--red);display:none}
+
+/* ── COLOURS ── */
+.LOW{color:var(--grn)}.MEDIUM{color:var(--amb)}.HIGH{color:var(--red)}.CRITICAL{color:var(--crit)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🩺</div>
+  <div>
+    <h1>SepsisFed</h1>
+    <p>Federated AI · 3 Clinic Agents · RL Triage · Real Dataset</p>
+  </div>
+  <nav>
+    <a href="/" class="active">Triage Dashboard</a>
+    <a href="/analytics">Comparative Analysis</a>
+  </nav>
+  <span class="live">● Live</span>
+</header>
+
+<div class="wrap">
+
+<!-- ═══════════════ LEFT: INPUT FORM ═══════════════ -->
+<div>
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+    <div class="card-title" style="margin:0">Patient Intake</div>
+    <button class="btn btn-demo" onclick="loadDemo()">Load Demo</button>
+  </div>
+
+  <!-- Vitals Section -->
+  <div class="section-hdr">Direct Vitals</div>
+  <div class="grid2" style="margin-bottom: 20px;">
+    <div class="fg"><label>Heart Rate (bpm)</label><input type="number" id="HR_last" placeholder="e.g. 110" step="1"/></div>
+    <div class="fg"><label>Temperature (°C)</label><input type="number" id="Temp_last" placeholder="e.g. 38.9" step="0.1"/></div>
+    <div class="fg"><label>Systolic BP (mmHg)</label><input type="number" id="SBP_last" placeholder="e.g. 90" step="1"/></div>
+    <div class="fg"><label>Resp Rate (/min)</label><input type="number" id="Resp_last" placeholder="e.g. 24" step="1"/></div>
+    <div class="fg"><label>SpO2 (%)</label><input type="number" id="O2Sat_last" placeholder="e.g. 94" step="0.1"/></div>
+    <div class="fg"><label>WBC (×10³/µL)</label><input type="number" id="WBC_last" placeholder="e.g. 16" step="0.1"/></div>
+  </div>
+
+  <!-- Symptoms Text -->
+  <div class="section-hdr">Patient Symptoms</div>
+  <div class="fg" style="margin-bottom: 16px;">
+    <label>Describe your symptoms (Paragraph)</label>
+    <textarea id="symptoms_text" rows="4" placeholder="e.g. I have been feeling very cold and shivering for 2 days, and I feel slightly confused and short of breath today..." style="background:var(--surf2);border:1px solid var(--bdr);border-radius:var(--r);color:var(--txt);padding:10px;font-size:13px;resize:none;width:100%"></textarea>
+  </div>
+
+  <!-- Checkbox Symptoms -->
+  <div class="section-hdr">Other Clinical Signs</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;color:var(--mut);margin-bottom: 20px;background:var(--surf2);padding:12px;border-radius:var(--r);border:1px solid var(--bdr)">
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" class="symp-cb" value="Extreme Shivering"> Extreme Shivering</label>
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" class="symp-cb" value="Confusion/Slurred Speech"> Confusion / Slurred Speech</label>
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" class="symp-cb" value="Mottled/Discolored Skin"> Mottled / Discolored Skin</label>
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" class="symp-cb" value="Extreme Pain"> Extreme Pain / Discomfort</label>
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" class="symp-cb" value="Shortness of Breath"> Shortness of Breath</label>
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" class="symp-cb" value="Low Urine Output"> Low Urine Output</label>
+  </div>
+
+  <!-- Demographics -->
+  <div class="section-hdr">Demographics</div>
+  <div class="grid2">
+    <div class="fg"><label>Age (years) *</label><input type="number" id="Age" placeholder="e.g. 68" min="14" max="100" required/></div>
+    <div class="fg">
+      <label>Gender *</label>
+      <select id="Gender"><option value="1">Male</option><option value="0">Female</option></select>
+    </div>
+    <div class="fg"><label>ICU hours</label><input type="number" id="ICULOS" placeholder="e.g. 6" min="1"/></div>
+    <div class="fg"><label>Hosp admit offset (hrs)</label><input type="number" id="HospAdmTime" placeholder="e.g. -2.5" step="0.1"/></div>
+  </div>
+
+  <button class="btn btn-primary" id="runBtn" onclick="runTriage()">🔬 Run Federated Triage Analysis</button>
+  <div class="disclaimer">⚠️ For research & clinical decision support only. Not a certified medical device.</div>
+</div>
+</div>
+
+<!-- ═══════════════ RIGHT: RESULTS ═══════════════ -->
+<div>
+
+  <!-- Loading -->
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <p style="color:var(--mut);font-size:13px">Running 3 clinic agents in parallel …</p>
+    <div class="steps">
+      <div class="step"><div class="dot" id="s1"></div>Clinic A — Claude + Random Forest (Elderly ICU)</div>
+      <div class="step"><div class="dot" id="s2"></div>Clinic B — Groq Llama + XGBoost (Adult ICU)</div>
+      <div class="step"><div class="dot" id="s3"></div>Clinic C — Gemini + Logistic Regression (General)</div>
+      <div class="step"><div class="dot" id="s4"></div>Federated aggregation + meta-model</div>
+      <div class="step"><div class="dot" id="s5"></div>RL triage agent (PPO) deciding action</div>
+    </div>
+  </div>
+
+  <!-- Error -->
+  <div class="error" id="errBox"></div>
+
+  <!-- Results (hidden until response) -->
+  <div id="results" style="display:none">
+
+    <!-- Risk banner -->
+    <div class="banner" id="banner">
+      <div class="b-icon" id="bIcon"></div>
+      <div><div class="b-level" id="bLevel"></div><div class="b-sub" id="bSub"></div></div>
+      <div class="b-score"><div class="n" id="bScore"></div><div class="l">Risk Score</div></div>
+    </div>
+
+    <!-- Meta chips -->
+    <div class="chips" id="chips"></div>
+
+    <!-- 3 clinic scores -->
+    <div class="clinic-row" id="clinicRow"></div>
+
+    <!-- RL action -->
+    <div class="rl-box" id="rlBox"></div>
+
+    <!-- Key findings -->
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-title">Key Findings</div>
+      <ul class="findings-list" id="findings"></ul>
+    </div>
+
+    <!-- Immediate actions -->
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-title">Immediate Actions</div>
+      <div class="actions-wrap" id="actions"></div>
+    </div>
+
+    <!-- Reasoning -->
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-title">Clinical Reasoning (Federated Meta-AI)</div>
+      <div class="reason-box" id="reason"></div>
+    </div>
+
+    <!-- Per-clinic breakdown -->
+    <div class="card">
+      <div class="card-title">Per-Clinic Agent Breakdown</div>
+      <div id="clinicDetail"></div>
+    </div>
+
+  </div>
+
+  <!-- Empty state -->
+  <div class="empty" id="empty">
+    <div class="icon">🏥</div>
+    <p>Enter patient data and click <strong>Run Federated Triage Analysis</strong>.</p>
+    <p style="margin-top:8px;font-size:12px">Three specialised AI agents will independently assess sepsis risk from your real ICU dataset. A federated meta-model and RL agent will then make the final triage decision.</p>
+  </div>
+
+</div>
+</div>
+
+<script>
+const API = "";  // Same-origin — page served by FastAPI at http://127.0.0.1:8000
+
+const MODELS = {
+  "Clinic A": "Claude + Random Forest",
+  "Clinic B": "Groq Llama + XGBoost",
+  "Clinic C": "Gemini + Logistic Regression",
+};
+
+const LC = {"LOW":"#3fb950","MEDIUM":"#e3b341","HIGH":"#f85149","CRITICAL":"#ff4444"};
+const LI = {"LOW":"✅","MEDIUM":"⚠️","HIGH":"🔴","CRITICAL":"🚨"};
+const AI = {0:"👁️",1:"🔔",2:"🚑"};
+const AC = {0:"var(--grn)",1:"var(--amb)",2:"var(--red)"};
+
+function dot(n,s){
+  const e = document.getElementById("s"+n);
+  if(e) e.className = "dot " + s;
+}
+
+// ───────── DEMO LOAD ─────────
+async function loadDemo(){
+  try{
+    const res = await fetch(`${API}/api/v1/demo`);
+    const data = await res.json();
+
+    // Clear checkboxes first
+    document.querySelectorAll(".symp-cb").forEach(c=>c.checked=false);
+
+    Object.keys(data).forEach(k=>{
+      const el = document.getElementById(k);
+      if(el) el.value = data[k];
+
+      // Handle checkboxes
+      if(k === "checkbox_symptoms" && Array.isArray(data[k])){
+        data[k].forEach(val=>{
+          const cb = document.querySelector(`.symp-cb[value="${val}"]`);
+          if(cb) cb.checked = true;
+        });
+      }
+    });
+
+  }catch(err){
+    alert("⚠️ Backend not reachable. Start FastAPI server.");
+  }
+}
+
+// ───────── MAIN FUNCTION ─────────
+async function runTriage(){
+
+  if(!document.getElementById("Age").value){
+    alert("Age is required.");
+    return;
+  }
+
+  const btn = document.getElementById("runBtn");
+  btn.disabled = true;
+  btn.textContent = "Analysing…";
+
+  document.getElementById("loading").style.display = "block";
+  document.getElementById("results").style.display = "none";
+  document.getElementById("empty").style.display = "none";
+  document.getElementById("errBox").style.display = "none";
+
+  [1,2,3,4,5].forEach(i=>dot(i,""));
+
+  const delays=[250,700,1150,1600,2050];
+  delays.forEach((d,i)=>setTimeout(()=>dot(i+1,"active"),d));
+
+  // Fields list (cleaned)
+  const fields = [
+    "HR_last", "Temp_last", "SBP_last", "Resp_last", "O2Sat_last", "WBC_last",
+    "Age", "Gender"
+  ];
+
+  const payload = {};
+
+  fields.forEach(f=>{
+    const el = document.getElementById(f);
+    if(el && el.value !== ""){
+      payload[f] = parseFloat(el.value);
+    }
+  });
+
+  // Symptoms Extra
+  payload["symptoms_text"] = document.getElementById("symptoms_text").value;
+  payload["checkbox_symptoms"] = Array.from(document.querySelectorAll(".symp-cb:checked")).map(c=>c.value);
+
+  try{
+    const response = await fetch(`${API}/api/v1/triage`,{
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      mode: "cors",
+      body: JSON.stringify(payload)
+    });
+
+    if(!response.ok){
+      throw new Error("Server error / API not responding");
+    }
+
+    const data = await response.json();
+
+    [1,2,3,4,5].forEach(i=>dot(i,"done"));
+
+    setTimeout(()=>{
+      document.getElementById("loading").style.display = "none";
+      render(data);
+      // Store session for feedback
+      localStorage.setItem("last_session", JSON.stringify({
+          data: data,
+          payload: payload,
+          state: [data.final_risk_score, data.agent_agreement === "HIGH" ? 0 : data.agent_agreement === "MEDIUM" ? 1 : 2, data.override ? 1 : 0]
+      }));
+    },400);
+
+  }catch(err){
+    document.getElementById("loading").style.display = "none";
+
+    const eb = document.getElementById("errBox");
+    eb.style.display = "block";
+    eb.innerHTML = `
+      <strong>Error:</strong> ${err.message}<br>
+      <small>⚠️ Check backend at ${API}</small>
+    `;
+
+    document.getElementById("empty").style.display = "block";
+
+  }finally{
+    btn.disabled = false;
+    btn.textContent = "🔬 Run Federated Triage Analysis";
+  }
+}
+
+// ───────── RENDER RESULTS ─────────
+function render(d){
+
+  document.getElementById("results").style.display = "block";
+
+  const lvl = d.final_risk_level || "MEDIUM";
+  const score = d.final_risk_score || 0;
+
+  // Banner
+  const bn = document.getElementById("banner");
+  bn.className = `banner ${lvl}`;
+
+  document.getElementById("bIcon").textContent = LI[lvl] || "❓";
+  document.getElementById("bLevel").innerHTML =
+    `<span class="${lvl}">${lvl} RISK</span>`;
+
+  document.getElementById("bSub").textContent =
+    d.sepsis_prediction ? "⚡ Sepsis Predicted" : "✓ Sepsis Not Predicted";
+
+  const sEl = document.getElementById("bScore");
+  sEl.textContent = (score*100).toFixed(1) + "%";
+  sEl.style.color = LC[lvl];
+
+  // Chips
+  document.getElementById("chips").innerHTML = `
+    <span class="chip chip-info">
+      Confidence: ${((d.confidence||0.7)*100).toFixed(0)}%
+    </span>
+  `;
+
+  // Clinic Scores
+  const ps = d.per_clinic_scores || {};
+
+  document.getElementById("clinicRow").innerHTML =
+    Object.keys(ps).map(c=>`
+      <div class="clinic-card">
+        <div class="cc-head">${c}</div>
+        <div class="cc-score">${(ps[c]*100).toFixed(1)}%</div>
+        <div class="cc-model">${MODELS[c]}</div>
+      </div>
+    `).join("");
+
+  // RL Action
+  document.getElementById("rlBox").innerHTML = `
+    <div class="rl-icon">🤖</div>
+    <div>
+      <div class="rl-action">${d.rl_action || "Monitor patient"}</div>
+      <div class="rl-path">${d.rl_path || ""}</div>
+    </div>
+  `;
+
+  // Findings
+  document.getElementById("findings").innerHTML =
+    (d.key_findings || []).map(f=>`<li>${f}</li>`).join("");
+
+  // Actions
+  document.getElementById("actions").innerHTML =
+    (d.immediate_actions || []).map(a=>`
+      <div class="action-item">${a}</div>
+    `).join("");
+
+  // Reason
+  document.getElementById("reason").textContent =
+    d.cause_explanation || "No reasoning available";
+
+  // Clinic Detail
+  const pc = d.per_clinic || {};
+  document.getElementById("clinicDetail").innerHTML =
+    Object.keys(pc).length === 0
+    ? "<p style='color:var(--mut);font-size:12px'>No per-clinic data.</p>"
+    : Object.keys(pc).map(c => {
+        const info = pc[c];
+        const lvl  = info.level || "MEDIUM";
+        const score= ((info.score||0)*100).toFixed(1);
+        const acts = (info.actions||[]).map(a=>`<li>${a}</li>`).join("");
+        return `
+          <div class="clinic-detail">
+            <div class="cd-head">
+              <strong>${c}</strong>
+              <span class="cd-score ${lvl}">${score}% — ${lvl}</span>
+            </div>
+            <div style="font-size:12px;color:var(--mut);line-height:1.6;margin-bottom:4px">${info.reasoning||""}</div>
+            ${acts ? `<ul style="font-size:11px;padding-left:16px;color:var(--mut)">${acts}</ul>` : ""}
+          </div>`;
+      }).join("");
+}
+</script>
+</body>
+</html>
